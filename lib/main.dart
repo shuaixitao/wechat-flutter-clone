@@ -1,14 +1,45 @@
 // 仿微信界面 Demo —— Flutter 跨平台，前端 + 本地假数据，无服务端。
 // 不接真实微信、不登录任何账号。消息与朋友圈动态保存在本地
 // (shared_preferences)，重启后仍在。
+//
+// 设计参考：腾讯官方 WeUI（https://github.com/Tencent/weui，MIT），
+// WeUI 是 HTML/CSS 库、不是 Flutter 包，所以这里是“按 WeUI 的设计
+// 语言在 Flutter 里复刻”，不是 pub 依赖。Token 取自 WeUI 官方
+// light 主题（src/style/base/theme/vars/light.less）：
+//   BRAND #07C160 / LIGHTGREEN（发送气泡） #95EC69 / RED（未读） #FA5151
+//   BG-0 #EDEDED（聊天底色）/ BG-1 #F7F7F7（Tab 栏、输入栏）/ BG-2 #FFFFFF（Cell）
+//   FG-0 rgba(0,0,0,0.9) / FG-1 rgba(0,0,0,0.55) / FG-2 rgba(0,0,0,0.3)
+//   FG-3 rgba(0,0,0,0.1)（分割线）/ LINK #576B95（名字/链接蓝）
+//   Cell 高 56、字号 17、内边距 16（src/style/base/variable/weui-cell.less）
 import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const Color kWeChatGreen = Color(0xFF07C160);
-const Color kBgGrey = Color(0xFFEDEDED);
+// ---------------- WeUI 设计 Token ----------------
+const Color kBrand = Color(0xFF07C160); // WeUI BRAND
+const Color kBrandDark = Color(0xFF06AE56); // BRAND-90，按压态
+const Color kBrandLight = Color(0xFF38CD7F); // BRAND-120
+const Color kBg0 = Color(0xFFEDEDED); // WeUI BG-0：聊天底色、页面底色
+const Color kBg1 = Color(0xFFF7F7F7); // WeUI BG-1：Tab 栏、输入栏、分组头
+const Color kBg2 = Color(0xFFFFFFFF); // WeUI BG-2：Cell 白底
+const Color kFg0 = Color(0xE6000000); // FG-0，标题/正文
+const Color kFg1 = Color(0x8C000000); // FG-1，副文案
+const Color kFg2 = Color(0x4D000000); // FG-2，时间/提示
+const Color kLine = Color(0x1A000000); // FG-3，0.1 分割线
+const Color kLineDark = Color(0x26000000); // FG-4，0.15
+const Color kSentBubble = Color(0xFF95EC69); // LIGHTGREEN-100，发送气泡
+const Color kRecvBubble = Color(0xFFFFFFFF); // 接收气泡白底
+const Color kRecvBorder = Color(0xFFE5E5E5); // 接收气泡描边
+const Color kBadgeRed = Color(0xFFFA5151); // RED-100，未读角标
+const Color kLink = Color(0xFF576B95); // LINK，名字/链接蓝
+const Color kTabUnselected = Color(0xFF8E8E93); // Tab 未选中灰
+const Color kToastBg = Color(0xFF4C4C4C); // BG-4，Toast 底色
+
+// 旧名字保留，别处引用不改
+const Color kWeChatGreen = kBrand;
+const Color kBgGrey = kBg0;
 const Color kDivider = Color(0xFFE5E5E5);
 
 void main() async {
@@ -28,19 +59,20 @@ class Contact {
   const Contact(this.id, this.name, this.initial, this.signature, this.color);
 }
 
+// 头像色：WeUI  muted 色板，拒绝之前那种高饱和粉/紫/蓝 Material 色。
 const List<Contact> kContacts = [
-  Contact('c1', '陈晓明', 'C', '明天一起打球？', Color(0xFF4CAF50)),
-  Contact('c2', '李雨晴', 'L', '正在追剧，勿扰', Color(0xFFE91E63)),
-  Contact('c3', '王建国', 'W', '退休生活真好', Color(0xFF2196F3)),
-  Contact('c4', '张丽华', 'Z', '花店老板娘', Color(0xFFFF9800)),
-  Contact('c5', '刘子豪', 'L', '程序员，修 Bug 中', Color(0xFF9C27B0)),
-  Contact('c6', '赵一鸣', 'Z', '出差深圳', Color(0xFF009688)),
-  Contact('c7', '孙悦', 'S', '瑜伽教练', Color(0xFFFF5722)),
-  Contact('c8', '周文博', 'Z', '摄影爱好者', Color(0xFF795548)),
-  Contact('c9', '吴佳怡', 'W', '烘焙新手', Color(0xFF607D8B)),
-  Contact('c10', '郑天宇', 'Z', '考研上岸！', Color(0xFF3F51B5)),
-  Contact('c11', '妈妈', 'M', '', Color(0xFFE91E63)),
-  Contact('c12', '老王', 'L', '', Color(0xFF4CAF50)),
+  Contact('c1', '陈晓明', 'C', '明天一起打球？', Color(0xFF6FA287)),
+  Contact('c2', '李雨晴', 'L', '正在追剧，勿扰', Color(0xFF8A9BC7)),
+  Contact('c3', '王建国', 'W', '退休生活真好', Color(0xFFC49A6C)),
+  Contact('c4', '张丽华', 'Z', '花店老板娘', Color(0xFFC98A8A)),
+  Contact('c5', '刘子豪', 'L', '程序员，修 Bug 中', Color(0xFF7E8FC7)),
+  Contact('c6', '赵一鸣', 'Z', '出差深圳', Color(0xFF5FA8A0)),
+  Contact('c7', '孙悦', 'S', '瑜伽教练', Color(0xFFD09A5A)),
+  Contact('c8', '周文博', 'Z', '摄影爱好者', Color(0xFF8A7FB8)),
+  Contact('c9', '吴佳怡', 'W', '烘焙新手', Color(0xFF9A8A7A)),
+  Contact('c10', '郑天宇', 'Z', '考研上岸！', Color(0xFF6B8FBF)),
+  Contact('c11', '妈妈', 'M', '', Color(0xFFB07A8A)),
+  Contact('c12', '老王', 'L', '', Color(0xFF7A9E7E)),
 ];
 
 Contact contactById(String id) =>
@@ -166,7 +198,7 @@ String fmtTime(DateTime t) {
   final hhmm =
       '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
   if (diff == 0) return hhmm;
-  if (diff == 1) return '昨天 $hhmm';
+  if (diff == 1) return '昨天';
   if (diff < 7) {
     const week = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
     return week[t.weekday - 1];
@@ -174,13 +206,33 @@ String fmtTime(DateTime t) {
   return '${t.month}月${t.day}日';
 }
 
-Widget avatar(Contact c, {double size = 44}) {
+/// 聊天内居中时间条：周六 15:03 / 今天 09:41 这类。
+String fmtChatTime(DateTime t) {
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final day = DateTime(t.year, t.month, t.day);
+  final diff = today.difference(day).inDays;
+  final hhmm =
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+  if (diff == 0) return hhmm;
+  if (diff == 1) return '昨天 $hhmm';
+  if (diff < 7) {
+    const week = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+    return '${week[t.weekday - 1]} $hhmm';
+  }
+  return '${t.month}月${t.day}日 $hhmm';
+}
+
+// ---------------- WeUI 基础小部件 ----------------
+
+/// 微信头像：48px 圆角 4px（真微信头像接近直角小圆角），白字首字。
+Widget avatar(Contact c, {double size = 48}) {
   return Container(
     width: size,
     height: size,
     decoration: BoxDecoration(
       color: c.color,
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(4),
     ),
     alignment: Alignment.center,
     child: Text(
@@ -188,10 +240,160 @@ Widget avatar(Contact c, {double size = 44}) {
       style: TextStyle(
           color: Colors.white,
           fontSize: size * 0.42,
-          fontWeight: FontWeight.bold),
+          fontWeight: FontWeight.w600),
     ),
   );
 }
+
+/// 未读角标：WeUI 红 #FA5151，白边，最小 18px，数字 11px。
+Widget unreadBadge(int count, {double size = 18}) {
+  final text = count > 99 ? '99+' : '$count';
+  return Container(
+    constraints: BoxConstraints(minWidth: size, minHeight: size),
+    padding: const EdgeInsets.symmetric(horizontal: 4),
+    decoration: BoxDecoration(
+      color: kBadgeRed,
+      borderRadius: BorderRadius.circular(size / 2),
+      border: Border.all(color: Colors.white, width: 1.5),
+    ),
+    alignment: Alignment.center,
+    child: Text(text,
+        style: const TextStyle(
+            color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+  );
+}
+
+/// 微信搜索条：底色 #EDEDED 上的白色圆角 pill，放大镜 + “搜索”灰字。
+Widget weChatSearchBar({VoidCallback? onTap, String hint = '搜索'}) {
+  return GestureDetector(
+    onTap: onTap,
+    child: Container(
+      color: kBg0,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      child: Container(
+        height: 36,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        alignment: Alignment.center,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.search, size: 18, color: kFg2),
+            const SizedBox(width: 4),
+            Text(hint,
+                style: const TextStyle(color: kFg2, fontSize: 15)),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// WeUI 风格弹窗：白底圆角 12，标题 17 加粗居中，按钮上下/左右用分割线隔开，
+/// 取消灰字、确认品牌绿。替代默认 Material AlertDialog（蓝紫按钮）。
+Future<String?> weuiPromptDialog(BuildContext context,
+    {required String title,
+    required String hint,
+    int maxLines = 1,
+    String confirmText = '确定'}) async {
+  final ctrl = TextEditingController();
+  final result = await showDialog<String>(
+    context: context,
+    barrierColor: const Color(0x80000000),
+    builder: (ctx) => Dialog(
+      backgroundColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 48),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+            child: Text(title,
+                style: const TextStyle(
+                    color: kFg0, fontSize: 17, fontWeight: FontWeight.w600)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+            child: TextField(
+              controller: ctrl,
+              autofocus: true,
+              maxLines: maxLines,
+              style: const TextStyle(color: kFg0, fontSize: 16),
+              decoration: InputDecoration(
+                hintText: hint,
+                hintStyle: const TextStyle(color: kFg2, fontSize: 16),
+                filled: true,
+                fillColor: kBg1,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(6),
+                  borderSide: BorderSide.none,
+                ),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              ),
+            ),
+          ),
+          const Divider(height: 1, color: kLine),
+          Row(
+            children: [
+              Expanded(
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: kFg1,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: const RoundedRectangleBorder(),
+                  ),
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('取消', style: TextStyle(fontSize: 16)),
+                ),
+              ),
+              const SizedBox(
+                  width: 1, height: 48, child: ColoredBox(color: kLine)),
+              Expanded(
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: kBrand,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: const RoundedRectangleBorder(),
+                  ),
+                  onPressed: () {
+                    if (ctrl.text.trim().isEmpty) return;
+                    Navigator.of(ctx).pop(ctrl.text.trim());
+                  },
+                  child: Text(confirmText,
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w600)),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+  return result;
+}
+
+void weuiToast(BuildContext context, String text) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(text,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.white, fontSize: 15)),
+      backgroundColor: kToastBg,
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      duration: const Duration(seconds: 2),
+    ),
+  );
+}
+
+/// WeUI Cell 分割线：左缩进 72（头像 48 + 间距），只画 0.5px 的线。
+Widget weuiDivider({double indent = 72}) =>
+    Divider(height: 0.5, thickness: 0.5, indent: indent, color: kLine);
 
 // ---------------- App ----------------
 
@@ -201,20 +403,31 @@ class WeChatCloneApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 刻意不用 Material3 / ColorScheme.fromSeed：默认 Material 3 会带入
+    // 蓝紫主色和圆角大按钮，这正是之前“太丑 / 不像微信”的来源。
     return MaterialApp(
       title: '仿微信 Demo',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: kWeChatGreen),
-        scaffoldBackgroundColor: kBgGrey,
+        useMaterial3: false,
+        primaryColor: kBrand,
+        scaffoldBackgroundColor: kBg0,
+        colorScheme: const ColorScheme.light(
+          primary: kBrand,
+          surface: kBg2,
+          onSurface: kFg0,
+        ),
         appBarTheme: const AppBarThemeData(
-          backgroundColor: kBgGrey,
+          backgroundColor: kBg0,
           elevation: 0,
           centerTitle: true,
           titleTextStyle: TextStyle(
-              color: Colors.black, fontSize: 17, fontWeight: FontWeight.w600),
-          iconTheme: IconThemeData(color: Colors.black),
+              color: kFg0, fontSize: 17, fontWeight: FontWeight.w600),
+          iconTheme: IconThemeData(color: kFg0),
+        ),
+        textTheme: const TextTheme(
+          bodyMedium: TextStyle(color: kFg0, fontSize: 16),
+          titleMedium: TextStyle(color: kFg0, fontSize: 17),
         ),
       ),
       home: HomePage(prefs: prefs),
@@ -318,30 +531,38 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  void _showSearch() async {
+    final q = await weuiPromptDialog(context,
+        title: '搜索', hint: '搜聊天记录 / 联系人');
+    if (q == null) return;
+    setState(() {
+      _chatQuery = q;
+      _contactQuery = q;
+      _tab = 0;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.of(context).size.width > 700;
     final titles = ['微信', '通讯录', '发现', '我'];
     final totalUnread = _unread.values.fold(0, (a, b) => a + b);
     return Scaffold(
+      backgroundColor: kBg0,
       appBar: _tab == 3
           ? null
           : AppBar(
               title: Text(titles[_tab]),
               actions: [
                 IconButton(
-                  icon: const Icon(Icons.search),
+                  icon: const Icon(Icons.search, size: 24),
                   tooltip: '搜索',
-                  onPressed: () => _showSearch(context),
+                  onPressed: _showSearch,
                 ),
                 IconButton(
-                  icon: const Icon(Icons.add_circle_outline),
+                  icon: const Icon(Icons.add_circle_outline, size: 24),
                   tooltip: '发起群聊 / 添加朋友（演示）',
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('演示版：发起群聊、添加朋友暂未实现')),
-                    );
-                  },
+                  onPressed: () => weuiToast(context, '演示版：发起群聊、添加朋友暂未实现'),
                 ),
               ],
             ),
@@ -355,7 +576,7 @@ class _HomePageState extends State<HomePage> {
                 Container(
                   width: 560,
                   decoration: const BoxDecoration(
-                    border: Border(left: BorderSide(color: kDivider)),
+                    border: Border(left: BorderSide(color: kLineDark)),
                   ),
                   child: ChatPage(
                     contact: contactById(_selectedChatId!),
@@ -368,60 +589,64 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _tab,
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: const Color(0xFFF7F7F7),
-        selectedItemColor: kWeChatGreen,
-        unselectedItemColor: Colors.black54,
-        selectedFontSize: 11,
-        unselectedFontSize: 11,
-        onTap: (i) => setState(() => _tab = i),
-        items: [
-          BottomNavigationBarItem(
-            icon: _badge(Icons.chat_bubble, totalUnread),
-            label: '微信',
+      // 微信式底部 Tab 栏：不用 BottomNavigationBar（Material 味太重），
+      // 手写 #F7F7F7 底 + 0.5px 顶线，图标 26px、文字 10px，选中绿 #07C160。
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: kBg1,
+          border: Border(top: BorderSide(color: Color(0xFFD8D8D8), width: 0.5)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 54,
+            child: Row(
+              children: [
+                _tabItem(0, '微信', Icons.chat_bubble_outline, Icons.chat_bubble,
+                    totalUnread),
+                _tabItem(1, '通讯录', Icons.people_outline, Icons.people, 0),
+                _tabItem(2, '发现', Icons.explore_outlined, Icons.explore, 0),
+                _tabItem(3, '我', Icons.person_outline, Icons.person, 0),
+              ],
+            ),
           ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.contacts_outlined),
-            activeIcon: Icon(Icons.contacts),
-            label: '通讯录',
-          ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.explore_outlined),
-            activeIcon: Icon(Icons.explore),
-            label: '发现',
-          ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline),
-            activeIcon: Icon(Icons.person),
-            label: '我',
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _badge(IconData icon, int count) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Icon(icon),
-        if (count > 0)
-          Positioned(
-            right: -6,
-            top: -4,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-              decoration: BoxDecoration(
-                color: Colors.red,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text('$count',
-                  style: const TextStyle(color: Colors.white, fontSize: 10)),
+  Widget _tabItem(int index, String label, IconData icon, IconData activeIcon,
+      int badgeCount) {
+    final selected = _tab == index;
+    final color = selected ? kBrand : kTabUnselected;
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() => _tab = index),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(selected ? activeIcon : icon, size: 26, color: color),
+                if (badgeCount > 0)
+                  Positioned(
+                    right: -8,
+                    top: -4,
+                    child: unreadBadge(badgeCount, size: 16),
+                  ),
+              ],
             ),
-          ),
-      ],
+            const SizedBox(height: 2),
+            Text(label,
+                style: TextStyle(
+                    color: color,
+                    fontSize: 10,
+                    fontWeight:
+                        selected ? FontWeight.w600 : FontWeight.normal)),
+          ],
+        ),
+      ),
     );
   }
 
@@ -438,7 +663,29 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  Widget _queryChip(String text, VoidCallback onClear) {
+    return Container(
+      color: kBg2,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(
+        children: [
+          Expanded(
+              child: Text(text,
+                  style: const TextStyle(color: kFg1, fontSize: 15))),
+          GestureDetector(
+            onTap: onClear,
+            child: const Text('清除',
+                style: TextStyle(color: kBrand, fontSize: 15)),
+          ),
+        ],
+      ),
+    );
+  }
+
   // ---------------- 微信：聊天列表 ----------------
+  // 真微信：顶上是 #EDEDED 底上的白色搜索 pill；列表是白底 Cell，
+  // 高约 68，头像 48 圆角 4，名字 17 / 消息 14 灰 / 时间 12 灰，
+  // 分割线左缩进 72（头像+间距），未读红点带白边压在头像右上角。
   Widget _chatList() {
     final ids = _convs.keys.toList()
       ..sort((a, b) {
@@ -454,117 +701,87 @@ class _HomePageState extends State<HomePage> {
     }).toList();
     return Column(
       children: [
+        weChatSearchBar(onTap: _showSearch),
         if (_chatQuery.isNotEmpty)
           _queryChip('正在搜索“$_chatQuery”', () {
             setState(() => _chatQuery = '');
           }),
         Expanded(
-          child: ListView.separated(
-            itemCount: filtered.length,
-            separatorBuilder: (_, __) => const Divider(
-                height: 1, indent: 72, color: kDivider),
-            itemBuilder: (context, i) {
-              final id = filtered[i];
-              final c = contactById(id);
-              final msgs = _convs[id]!;
-              final last = msgs.last;
-              final unread = _unread[id] ?? 0;
-              return ListTile(
-                tileColor:
-                    _selectedChatId == id ? Colors.white : Colors.transparent,
-                leading: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    avatar(c),
-                    if (unread > 0)
-                      Positioned(
-                        right: -4,
-                        top: -4,
-                        child: Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: const BoxDecoration(
-                              color: Colors.red, shape: BoxShape.circle),
-                          child: Text('$unread',
-                              style: const TextStyle(
-                                  color: Colors.white, fontSize: 10)),
+          child: Container(
+            color: kBg2,
+            child: ListView.separated(
+              itemCount: filtered.length,
+              separatorBuilder: (_, __) => weuiDivider(),
+              itemBuilder: (context, i) {
+                final id = filtered[i];
+                final c = contactById(id);
+                final msgs = _convs[id]!;
+                final last = msgs.last;
+                final unread = _unread[id] ?? 0;
+                final selected = _selectedChatId == id;
+                return InkWell(
+                  onTap: () => _openChat(id),
+                  child: Container(
+                    color: selected ? const Color(0xFFECECEC) : kBg2,
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                    child: Row(
+                      children: [
+                        Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            avatar(c),
+                            if (unread > 0)
+                              Positioned(
+                                right: -6,
+                                top: -6,
+                                child: unreadBadge(unread),
+                              ),
+                          ],
                         ),
-                      ),
-                  ],
-                ),
-                title: Text(c.name,
-                    style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text(last.text,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.black54)),
-                trailing: Text(fmtTime(last.time),
-                    style:
-                        const TextStyle(color: Colors.black45, fontSize: 12)),
-                onTap: () => _openChat(id),
-              );
-            },
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(c.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                            color: kFg0,
+                                            fontSize: 17,
+                                            fontWeight: FontWeight.w500)),
+                                  ),
+                                  Text(fmtTime(last.time),
+                                      style: const TextStyle(
+                                          color: kFg2, fontSize: 12)),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(last.text,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      color: kFg1, fontSize: 14)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
         ),
       ],
     );
   }
 
-  Widget _queryChip(String text, VoidCallback onClear) {
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      child: Row(
-        children: [
-          Expanded(child: Text(text)),
-          TextButton(onPressed: onClear, child: const Text('清除')),
-        ],
-      ),
-    );
-  }
-
-  void _showSearch(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        final ctrl = TextEditingController();
-        return AlertDialog(
-          title: const Text('搜索'),
-          content: TextField(
-            controller: ctrl,
-            autofocus: true,
-            decoration: const InputDecoration(
-                hintText: '搜聊天记录 / 联系人', border: OutlineInputBorder()),
-            onSubmitted: (v) {
-              setState(() {
-                _chatQuery = v.trim();
-                _contactQuery = v.trim();
-                _tab = 0;
-              });
-              Navigator.of(ctx).pop();
-            },
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text('取消')),
-            TextButton(
-              onPressed: () {
-                setState(() {
-                  _chatQuery = ctrl.text.trim();
-                  _contactQuery = ctrl.text.trim();
-                  _tab = 0;
-                });
-                Navigator.of(ctx).pop();
-              },
-              child: const Text('搜索'),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
   // ---------------- 通讯录 ----------------
+  // 分组头：#EDEDED 底、高 28、13px 灰字左对齐；Cell 白底高 56、字号 17。
   Widget _contactsList() {
     final filtered = kContacts.where((c) {
       if (_contactQuery.isEmpty) return true;
@@ -578,6 +795,7 @@ class _HomePageState extends State<HomePage> {
     final letters = groups.keys.toList()..sort();
     return Column(
       children: [
+        weChatSearchBar(onTap: _showSearch),
         if (_contactQuery.isNotEmpty)
           _queryChip('正在搜索“$_contactQuery”', () {
             setState(() => _contactQuery = '');
@@ -585,36 +803,87 @@ class _HomePageState extends State<HomePage> {
         Expanded(
           child: ListView(
             children: [
-              _contactRow('新的朋友', Icons.person_add_alt, Colors.orange,
-                  '演示：暂无新朋友请求'),
-              _contactRow('群聊', Icons.group, Colors.green, '演示：暂无群聊'),
-              _contactRow('标签', Icons.label_outline, Colors.blue, '演示：暂无标签'),
-              _contactRow('公众号', Icons.article_outlined, Colors.teal,
-                  '演示：暂无公众号'),
+              Container(
+                color: kBg2,
+                child: Column(
+                  children: [
+                    _contactRow('新的朋友', Icons.person_add_alt,
+                        const Color(0xFFFA9D3B), '演示：暂无新朋友请求'),
+                    weuiDivider(),
+                    _contactRow(
+                        '群聊', Icons.group, kBrand, '演示：暂无群聊'),
+                    weuiDivider(),
+                    _contactRow('标签', Icons.label_outline,
+                        const Color(0xFF1485EE), '演示：暂无标签'),
+                    weuiDivider(),
+                    _contactRow('公众号', Icons.article_outlined,
+                        const Color(0xFF5FA8A0), '演示：暂无公众号'),
+                  ],
+                ),
+              ),
               for (final letter in letters) ...[
                 Container(
-                  color: kBgGrey,
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                  color: kBg0,
+                  height: 28,
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
                   alignment: Alignment.centerLeft,
                   child: Text(letter,
-                      style: const TextStyle(color: Colors.black54)),
+                      style:
+                          const TextStyle(color: kFg1, fontSize: 13)),
                 ),
-                for (final c in groups[letter]!)
-                  ListTile(
-                    leading: avatar(c),
-                    title: Text(c.name),
-                    subtitle: c.signature.isEmpty
-                        ? null
-                        : Text(c.signature,
-                            style: const TextStyle(color: Colors.black45)),
-                    onTap: () => _openChat(c.id),
+                Container(
+                  color: kBg2,
+                  child: Column(
+                    children: [
+                      for (int j = 0; j < groups[letter]!.length; j++) ...[
+                        InkWell(
+                          onTap: () => _openChat(groups[letter]![j].id),
+                          child: Container(
+                            padding:
+                                const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                            child: Row(
+                              children: [
+                                avatar(groups[letter]![j], size: 42),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(groups[letter]![j].name,
+                                          style: const TextStyle(
+                                              color: kFg0, fontSize: 17)),
+                                      if (groups[letter]![j]
+                                          .signature
+                                          .isNotEmpty)
+                                        Padding(
+                                          padding:
+                                              const EdgeInsets.only(top: 2),
+                                          child: Text(
+                                              groups[letter]![j].signature,
+                                              style: const TextStyle(
+                                                  color: kFg2,
+                                                  fontSize: 13)),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (j < groups[letter]!.length - 1) weuiDivider(),
+                      ],
+                    ],
                   ),
+                ),
               ],
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Center(
+              Container(
+                color: kBg0,
+                padding: const EdgeInsets.all(20),
+                child: const Center(
                     child: Text('12 位联系人',
-                        style: TextStyle(color: Colors.black45))),
+                        style: TextStyle(color: kFg2, fontSize: 14))),
               ),
             ],
           ),
@@ -625,213 +894,265 @@ class _HomePageState extends State<HomePage> {
 
   Widget _contactRow(
       String title, IconData icon, Color color, String toast) {
-    return ListTile(
-      leading: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-            color: color, borderRadius: BorderRadius.circular(6)),
-        child: Icon(icon, color: Colors.white),
+    return InkWell(
+      onTap: () => weuiToast(context, toast),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                  color: color, borderRadius: BorderRadius.circular(4)),
+              child: Icon(icon, color: Colors.white, size: 24),
+            ),
+            const SizedBox(width: 12),
+            Text(title,
+                style: const TextStyle(color: kFg0, fontSize: 17)),
+          ],
+        ),
       ),
-      title: Text(title),
-      onTap: () {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(toast)));
-      },
     );
   }
 
   // ---------------- 发现：朋友圈 ----------------
+  // 真朋友圈：顶部封面图 + 右下角大头像、名字白字；动态是头像 42、
+  // 名字 LINK 蓝 #576B95、时间 12 灰；点赞/评论是 #F7F7F7 的灰底条，
+  // 点赞列表和评论区同色灰底圆角 4。
   Widget _momentsFeed() {
-    return Column(
+    return ListView(
       children: [
-        Container(
-          color: Colors.white,
-          child: ListTile(
-            leading: avatar(const Contact('me', '我', 'W', '', Color(0xFF07C160))),
-            title: const Text('我的朋友圈'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('演示版：只展示下方动态流')),
-              );
-            },
-          ),
-        ),
-        Expanded(
-          child: ListView.separated(
-            itemCount: _moments.length + 1,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
-            itemBuilder: (context, i) {
-              if (i == 0) {
-                return Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    children: [
-                      const Text('朋友圈',
-                          style: TextStyle(
-                              fontSize: 18, fontWeight: FontWeight.bold)),
-                      const Spacer(),
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                            backgroundColor: kWeChatGreen),
-                        onPressed: _postMoment,
-                        icon: const Icon(Icons.add, size: 18),
-                        label: const Text('发一条'),
-                      ),
-                    ],
-                  ),
-                );
-              }
-              final m = _moments[i - 1];
-              final author = contactById(m.authorId);
-              final liked = m.likedBy.contains('我');
-              return Container(
-                color: Colors.white,
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    avatar(author, size: 40),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(author.name,
-                              style: const TextStyle(
-                                  color: Color(0xFF576B95),
-                                  fontWeight: FontWeight.w600)),
-                          const SizedBox(height: 4),
-                          Text(m.text),
-                          const SizedBox(height: 6),
-                          Text(fmtTime(m.time),
-                              style: const TextStyle(
-                                  color: Colors.black45, fontSize: 12)),
-                          const SizedBox(height: 6),
-                          Row(
-                            children: [
-                              TextButton.icon(
-                                onPressed: () {
-                                  setState(() {
-                                    if (liked) {
-                                      m.likedBy.remove('我');
-                                    } else {
-                                      m.likedBy.add('我');
-                                    }
-                                  });
-                                  _saveMoments();
-                                },
-                                icon: Icon(
-                                    liked
-                                        ? Icons.favorite
-                                        : Icons.favorite_border,
-                                    size: 18,
-                                    color:
-                                        liked ? Colors.red : Colors.black54),
-                                label: Text(liked ? '已赞' : '点赞',
-                                    style: const TextStyle(
-                                        color: Colors.black54)),
-                              ),
-                              TextButton.icon(
-                                onPressed: () => _commentMoment(m),
-                                icon: const Icon(Icons.comment_outlined,
-                                    size: 18, color: Colors.black54),
-                                label: const Text('评论',
-                                    style: TextStyle(color: Colors.black54)),
-                              ),
-                            ],
-                          ),
-                          if (m.likedBy.isNotEmpty)
-                            Text('👍 ${m.likedBy.join('、')}',
-                                style: const TextStyle(
-                                    color: Color(0xFF576B95), fontSize: 13)),
-                          if (m.comments.isNotEmpty)
-                            ...m.comments.map((c) => Padding(
-                                  padding:
-                                      const EdgeInsets.only(top: 2),
-                                  child: Text(c,
-                                      style: const TextStyle(fontSize: 13)),
-                                )),
-                        ],
-                      ),
-                    ),
-                  ],
+        // 封面：品牌绿到深灰的渐变（代替照片封面）+ 右下头像名字
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              height: 220,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF2AAE67), Color(0xFF1F6F4A), Color(0xFF4C4C4C)],
                 ),
-              );
-            },
+              ),
+              alignment: Alignment.center,
+              child: const Text('朋友圈',
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w600)),
+            ),
+            Positioned(
+              right: 16,
+              bottom: -28,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  const Text('我',
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                          shadows: [
+                            Shadow(color: Color(0x66000000), blurRadius: 4)
+                          ])),
+                  const SizedBox(width: 10),
+                  Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: Colors.white, width: 2),
+                    ),
+                    child: avatar(
+                        const Contact('me', '我', 'W', '', kBrand),
+                        size: 68),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 44),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Row(
+            children: [
+              const Spacer(),
+              GestureDetector(
+                onTap: () async {
+                  final text = await weuiPromptDialog(context,
+                      title: '发一条朋友圈',
+                      hint: '这一刻的想法…',
+                      maxLines: 3,
+                      confirmText: '发表');
+                  if (text == null) return;
+                  setState(() {
+                    _moments.insert(
+                        0,
+                        Moment('m${DateTime.now().millisecondsSinceEpoch}',
+                            'me', text, DateTime.now()));
+                  });
+                  _saveMoments();
+                },
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: kBrand,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: const Text('发一条',
+                      style: TextStyle(color: Colors.white, fontSize: 14)),
+                ),
+              ),
+            ],
           ),
         ),
+        for (final m in _moments) _momentCard(m),
+        const SizedBox(height: 24),
       ],
     );
   }
 
-  void _postMoment() {
-    final ctrl = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('发一条朋友圈'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          maxLines: 3,
-          decoration: const InputDecoration(
-              hintText: '这一刻的想法…', border: OutlineInputBorder()),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('取消')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: kWeChatGreen),
-            onPressed: () {
-              if (ctrl.text.trim().isEmpty) return;
-              setState(() {
-                _moments.insert(
-                    0,
-                    Moment('m${DateTime.now().millisecondsSinceEpoch}',
-                        'me', ctrl.text.trim(), DateTime.now()));
-              });
-              _saveMoments();
-              Navigator.of(ctx).pop();
-            },
-            child: const Text('发表'),
+  Widget _momentCard(Moment m) {
+    final author = contactById(m.authorId);
+    final liked = m.likedBy.contains('我');
+    return Container(
+      color: kBg2,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          avatar(author, size: 42),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(author.name,
+                    style: const TextStyle(
+                        color: kLink,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
+                Text(m.text,
+                    style: const TextStyle(
+                        color: kFg0, fontSize: 16, height: 1.4)),
+                const SizedBox(height: 6),
+                Text(fmtTime(m.time),
+                    style: const TextStyle(color: kFg2, fontSize: 12)),
+                const SizedBox(height: 8),
+                // 点赞 / 评论条：#F7F7F7 灰底，中间竖线分隔
+                Container(
+                  decoration: BoxDecoration(
+                    color: kBg1,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _momentAction(
+                        liked ? Icons.favorite : Icons.favorite_border,
+                        liked ? '已赞' : '点赞',
+                        liked ? kBadgeRed : kFg1,
+                        () {
+                          setState(() {
+                            if (liked) {
+                              m.likedBy.remove('我');
+                            } else {
+                              m.likedBy.add('我');
+                            }
+                          });
+                          _saveMoments();
+                        },
+                      ),
+                      const SizedBox(
+                          width: 1, height: 20, child: ColoredBox(color: kLine)),
+                      _momentAction(Icons.comment_outlined, '评论', kFg1,
+                          () async {
+                        final text = await weuiPromptDialog(context,
+                            title: '评论', hint: '写下你的评论…');
+                        if (text == null) return;
+                        setState(() {
+                          m.comments.add('我：$text');
+                        });
+                        _saveMoments();
+                      }),
+                    ],
+                  ),
+                ),
+                if (m.likedBy.isNotEmpty || m.comments.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: kBg1,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (m.likedBy.isNotEmpty)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(Icons.favorite,
+                                  size: 14, color: kLink),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(m.likedBy.join('、'),
+                                    style: const TextStyle(
+                                        color: kLink, fontSize: 14)),
+                              ),
+                            ],
+                          ),
+                        if (m.comments.isNotEmpty)
+                          ...m.comments.map((c) => Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: RichText(
+                                  text: TextSpan(
+                                    style: const TextStyle(
+                                        color: kFg0, fontSize: 14),
+                                    children: [
+                                      TextSpan(
+                                          text: '${c.split('：').first}：',
+                                          style: const TextStyle(color: kLink)),
+                                      TextSpan(
+                                          text: c
+                                              .split('：')
+                                              .skip(1)
+                                              .join('：')),
+                                    ],
+                                  ),
+                                ),
+                              )),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  void _commentMoment(Moment m) {
-    final ctrl = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('评论'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          decoration: const InputDecoration(
-              hintText: '写下你的评论…', border: OutlineInputBorder()),
+  Widget _momentAction(
+      IconData icon, String label, Color color, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+        child: Row(
+          children: [
+            Icon(icon, size: 16, color: color),
+            const SizedBox(width: 4),
+            Text(label, style: TextStyle(color: color, fontSize: 13)),
+          ],
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('取消')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: kWeChatGreen),
-            onPressed: () {
-              if (ctrl.text.trim().isEmpty) return;
-              setState(() {
-                m.comments.add('我：${ctrl.text.trim()}');
-              });
-              _saveMoments();
-              Navigator.of(ctx).pop();
-            },
-            child: const Text('发送'),
-          ),
-        ],
       ),
     );
   }
@@ -841,12 +1162,11 @@ class _HomePageState extends State<HomePage> {
     return ListView(
       children: [
         Container(
-          color: Colors.white,
-          padding: const EdgeInsets.all(20),
+          color: kBg2,
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
           child: Row(
             children: [
-              avatar(const Contact('me', '我', 'W', '', Color(0xFF07C160)),
-                  size: 64),
+              avatar(const Contact('me', '我', 'W', '', kBrand), size: 64),
               const SizedBox(width: 16),
               const Expanded(
                 child: Column(
@@ -854,55 +1174,82 @@ class _HomePageState extends State<HomePage> {
                   children: [
                     Text('我',
                         style: TextStyle(
-                            fontSize: 20, fontWeight: FontWeight.bold)),
-                    SizedBox(height: 4),
+                            color: kFg0,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w600)),
+                    SizedBox(height: 6),
                     Text('微信号：demo_user_001',
-                        style: TextStyle(color: Colors.black54)),
-                    Text('演示账号，非真实微信',
-                        style: TextStyle(color: Colors.black45, fontSize: 12)),
+                        style: TextStyle(color: kFg1, fontSize: 14)),
                   ],
                 ),
               ),
-              const Icon(Icons.qr_code, size: 28),
+              const Icon(Icons.qr_code, size: 26, color: kFg0),
             ],
           ),
         ),
         const SizedBox(height: 8),
-        _meRow(Icons.payment_outlined, '服务', '钱包、支付等（演示）'),
-        _meRow(Icons.star_border, '收藏', '演示：暂无收藏'),
-        _meRow(Icons.photo_library_outlined, '朋友圈', '查看我的动态（演示）'),
-        _meRow(Icons.credit_card_outlined, '卡包', '演示：暂无卡券'),
-        _meRow(Icons.emoji_emotions_outlined, '表情', '演示：表情商店未接入'),
+        _meSection([
+          _meRow(Icons.account_balance_wallet_outlined, '服务', const Color(0xFF07C160), '钱包、支付等（演示）'),
+          _meRow(Icons.star_border, '收藏', const Color(0xFFFA9D3B), '演示：暂无收藏'),
+          _meRow(Icons.photo_library_outlined, '朋友圈', const Color(0xFF1485EE), '查看我的动态（演示）'),
+          _meRow(Icons.credit_card_outlined, '卡包', const Color(0xFF6467F0), '演示：暂无卡券'),
+          _meRow(Icons.emoji_emotions_outlined, '表情', const Color(0xFFFA9D3B), '演示：表情商店未接入'),
+        ]),
         const SizedBox(height: 8),
-        _meRow(Icons.settings_outlined, '设置', '通用、账号与安全等（演示）'),
+        _meSection([
+          _meRow(Icons.settings_outlined, '设置', const Color(0xFF8E8E93), '通用、账号与安全等（演示）'),
+        ]),
         const Padding(
-          padding: EdgeInsets.all(16),
+          padding: EdgeInsets.all(20),
           child: Center(
             child: Text('仿微信界面 Demo · 仅本地假数据，不接真实微信',
-                style: TextStyle(color: Colors.black45, fontSize: 12)),
+                style: TextStyle(color: kFg2, fontSize: 12)),
           ),
         ),
       ],
     );
   }
 
-  Widget _meRow(IconData icon, String title, String toast) {
+  Widget _meSection(List<Widget> rows) {
     return Container(
-      color: Colors.white,
-      child: ListTile(
-        leading: Icon(icon, color: kWeChatGreen),
-        title: Text(title),
-        trailing: const Icon(Icons.chevron_right, color: Colors.black38),
-        onTap: () {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(toast)));
-        },
+      color: kBg2,
+      child: Column(
+        children: [
+          for (int i = 0; i < rows.length; i++) ...[
+            rows[i],
+            if (i < rows.length - 1) weuiDivider(indent: 60),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _meRow(IconData icon, String title, Color color, String toast) {
+    return InkWell(
+      onTap: () => weuiToast(context, toast),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+        height: 56,
+        child: Row(
+          children: [
+            Icon(icon, color: color, size: 24),
+            const SizedBox(width: 14),
+            Expanded(
+                child: Text(title,
+                    style: const TextStyle(color: kFg0, fontSize: 17))),
+            const Icon(Icons.chevron_right, color: Color(0xFFC7C7CC), size: 20),
+          ],
+        ),
       ),
     );
   }
 }
 
 // ---------------- 聊天详情页 ----------------
+// 真微信：底色 #EDEDED；气泡发送 #95EC69、接收白底 + #E5E5E5 描边，
+// 圆角 8、靠头像那侧上角只剩 2px（像个小尖角）；时间是居中灰色小药丸，
+// 每 5 分钟以上才出现一条，不在气泡里再写时间；输入栏 #F7F7F7 底，
+// 白色圆角输入框，左语音、右表情和 +，有字才出绿色发送按钮。
 
 class ChatPage extends StatefulWidget {
   final Contact contact;
@@ -923,6 +1270,16 @@ class ChatPage extends StatefulWidget {
 class _ChatPageState extends State<ChatPage> {
   final _ctrl = TextEditingController();
   final _scroll = ScrollController();
+  bool _hasText = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl.addListener(() {
+      final has = _ctrl.text.trim().isNotEmpty;
+      if (has != _hasText) setState(() => _hasText = has);
+    });
+  }
 
   @override
   void dispose() {
@@ -947,80 +1304,156 @@ class _ChatPageState extends State<ChatPage> {
         Expanded(
           child: ListView.builder(
             controller: _scroll,
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
             itemCount: widget.messages.length,
             itemBuilder: (context, i) {
               final m = widget.messages[i];
               final mine = m.senderId == 'me';
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  mainAxisAlignment:
-                      mine ? MainAxisAlignment.end : MainAxisAlignment.start,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (!mine) ...[
-                      avatar(widget.contact, size: 36),
-                      const SizedBox(width: 8),
-                    ],
-                    Flexible(
+              final showTime = i == 0 ||
+                  m.time
+                          .difference(widget.messages[i - 1].time)
+                          .inMinutes
+                          .abs() >
+                      5;
+              return Column(
+                children: [
+                  if (showTime)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12, top: 4),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 8),
+                            horizontal: 10, vertical: 3),
                         decoration: BoxDecoration(
-                          color: mine ? const Color(0xFF95EC69) : Colors.white,
-                          borderRadius: BorderRadius.circular(6),
+                          color: const Color(0x26000000),
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(m.text, style: const TextStyle(fontSize: 15)),
-                            const SizedBox(height: 2),
-                            Text(fmtTime(m.time),
-                                style: const TextStyle(
-                                    fontSize: 10, color: Colors.black45)),
-                          ],
-                        ),
+                        child: Text(fmtChatTime(m.time),
+                            style: const TextStyle(
+                                color: Colors.white, fontSize: 12)),
                       ),
                     ),
-                    if (mine) const SizedBox(width: 8),
-                  ],
-                ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Row(
+                      mainAxisAlignment: mine
+                          ? MainAxisAlignment.end
+                          : MainAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (!mine) ...[
+                          avatar(widget.contact, size: 40),
+                          const SizedBox(width: 8),
+                        ],
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 9),
+                            decoration: BoxDecoration(
+                              color: mine ? kSentBubble : kRecvBubble,
+                              border: mine
+                                  ? null
+                                  : Border.all(color: kRecvBorder),
+                              borderRadius: BorderRadius.only(
+                                topLeft: Radius.circular(mine ? 8 : 2),
+                                topRight: Radius.circular(mine ? 2 : 8),
+                                bottomLeft: const Radius.circular(8),
+                                bottomRight: const Radius.circular(8),
+                              ),
+                            ),
+                            child: Text(m.text,
+                                style: const TextStyle(
+                                    color: kFg0, fontSize: 16, height: 1.35)),
+                          ),
+                        ),
+                        if (mine) ...[
+                          const SizedBox(width: 8),
+                          avatar(
+                              const Contact('me', '我', 'W', '', kBrand),
+                              size: 40),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               );
             },
           ),
         ),
+        // 输入栏
         Container(
-          color: Colors.white,
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
+          decoration: const BoxDecoration(
+            color: kBg1,
+            border:
+                Border(top: BorderSide(color: Color(0xFFD8D8D8), width: 0.5)),
+          ),
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               IconButton(
-                icon: const Icon(Icons.mic_none),
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('演示版：语音消息暂不支持')),
-                  );
-                },
+                icon: const Icon(Icons.mic_none, color: kFg0, size: 26),
+                onPressed: () => weuiToast(context, '演示版：语音消息暂不支持'),
               ),
               Expanded(
                 child: TextField(
                   controller: _ctrl,
+                  maxLines: 4,
+                  minLines: 1,
+                  style: const TextStyle(color: kFg0, fontSize: 16),
                   decoration: const InputDecoration(
                     hintText: '发消息…',
-                    border: OutlineInputBorder(),
+                    hintStyle: TextStyle(color: kFg2, fontSize: 16),
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(4)),
+                      borderSide: BorderSide(color: Color(0xFFD9D9D9)),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(4)),
+                      borderSide: BorderSide(color: Color(0xFFD9D9D9)),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(4)),
+                      borderSide: BorderSide(color: Color(0xFFD9D9D9)),
+                    ),
                     contentPadding:
-                        EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                   ),
                   onSubmitted: (_) => _doSend(),
                 ),
               ),
-              const SizedBox(width: 8),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: kWeChatGreen),
-                onPressed: _doSend,
-                child: const Text('发送'),
+              IconButton(
+                icon: const Icon(Icons.emoji_emotions_outlined,
+                    color: kFg0, size: 26),
+                onPressed: () => weuiToast(context, '演示版：表情暂不支持'),
               ),
+              if (_hasText)
+                Padding(
+                  padding: const EdgeInsets.only(left: 2),
+                  child: GestureDetector(
+                    onTap: _doSend,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: kBrand,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: const Text('发送',
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600)),
+                    ),
+                  ),
+                )
+              else
+                IconButton(
+                  icon: const Icon(Icons.add_circle_outline,
+                      color: kFg0, size: 26),
+                  onPressed: () => weuiToast(context, '演示版：发图片/文件暂不支持'),
+                ),
             ],
           ),
         ),
@@ -1029,7 +1462,7 @@ class _ChatPageState extends State<ChatPage> {
 
     if (widget.embedded) {
       return Scaffold(
-        backgroundColor: kBgGrey,
+        backgroundColor: kBg0,
         appBar: AppBar(
           automaticallyImplyLeading: false,
           title: Text(widget.contact.name),
@@ -1038,7 +1471,7 @@ class _ChatPageState extends State<ChatPage> {
       );
     }
     return Scaffold(
-      backgroundColor: kBgGrey,
+      backgroundColor: kBg0,
       appBar: AppBar(title: Text(widget.contact.name)),
       body: body,
     );
