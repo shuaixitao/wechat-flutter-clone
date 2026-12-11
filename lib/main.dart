@@ -11,8 +11,17 @@
 //   FG-0 rgba(0,0,0,0.9) / FG-1 rgba(0,0,0,0.55) / FG-2 rgba(0,0,0,0.3)
 //   FG-3 rgba(0,0,0,0.1)（分割线）/ LINK #576B95（名字/链接蓝）
 //   Cell 高 56、字号 17、内边距 16（src/style/base/variable/weui-cell.less）
+//
+// 2026-12-11 按 dickwu/apple-design-skill（Apple HIG，123 页官方指引，
+// 2026-12-04 核对）学了一版：骨架还是微信，质感按苹果来 ——
+//   分组底 #F2F2F7（systemGroupedBackground）、列表收进圆角 14 的白卡、
+//   次要文字 rgba(60,60,67,0.73)、圆角 10/14/22、毛玻璃只用在 Tab 栏和
+//   输入栏这类功能层（materials.md › Liquid Glass：功能层浮在内容之上，
+//   绝不用在内容层）、气泡改成 iMessage 式大圆角。品牌绿 #07C160 只做
+//   唯一强调色（branding.md：品牌色留给主操作和状态），不再到处刷绿。
 import 'dart:convert';
 import 'dart:math';
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,7 +30,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 const Color kBrand = Color(0xFF07C160); // WeUI BRAND
 const Color kBrandDark = Color(0xFF06AE56); // BRAND-90，按压态
 const Color kBrandLight = Color(0xFF38CD7F); // BRAND-120
-const Color kBg0 = Color(0xFFEDEDED); // WeUI BG-0：聊天底色、页面底色
+const Color kBg0 = Color(0xFFF2F2F7); // Apple 分组底 systemGroupedBackground（原 WeUI #EDEDED）
 const Color kBg1 = Color(0xFFF7F7F7); // WeUI BG-1：Tab 栏、输入栏、分组头
 const Color kBg2 = Color(0xFFFFFFFF); // WeUI BG-2：Cell 白底
 const Color kFg0 = Color(0xE6000000); // FG-0，标题/正文
@@ -36,6 +45,14 @@ const Color kBadgeRed = Color(0xFFFA5151); // RED-100，未读角标
 const Color kLink = Color(0xFF576B95); // LINK，名字/链接蓝
 const Color kTabUnselected = Color(0xFF8E8E93); // Tab 未选中灰
 const Color kToastBg = Color(0xFF4C4C4C); // BG-4，Toast 底色
+
+// ---------------- Apple HIG 质感 Token（apple-design-skill › tokens.md） ----------------
+const Color kCardShadow = Color(0x14000000); // 卡片软阴影，8% 黑
+const Color kFgSecondary = Color(0xBA3C3C43); // rgba(60,60,67,0.73)，次要文字，浅色底对比度 ≥4.5:1
+const Color kSearchFill = Color(0x1F787880); // rgba(120,120,128,0.12)，iOS 搜索框底
+const double kRadiusCard = 14; // 分组卡片圆角
+const double kRadiusBubble = 18; // 气泡大圆角（iMessage 式）
+const double kRadiusBubbleTail = 4; // 气泡靠头像一侧的小圆角
 
 // 旧名字保留，别处引用不改
 const Color kWeChatGreen = kBrand;
@@ -225,14 +242,14 @@ String fmtChatTime(DateTime t) {
 
 // ---------------- WeUI 基础小部件 ----------------
 
-/// 微信头像：48px 圆角 4px（真微信头像接近直角小圆角），白字首字。
+/// 微信头像：48px 圆角 12px（Apple 连续圆角质感，告别 4px 直角），白字首字。
 Widget avatar(Contact c, {double size = 48}) {
   return Container(
     width: size,
     height: size,
     decoration: BoxDecoration(
       color: c.color,
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.circular(12),
     ),
     alignment: Alignment.center,
     child: Text(
@@ -263,27 +280,28 @@ Widget unreadBadge(int count, {double size = 18}) {
   );
 }
 
-/// 微信搜索条：底色 #EDEDED 上的白色圆角 pill，放大镜 + “搜索”灰字。
+/// iOS 式搜索条：分组底上的灰色 pill（rgba(120,120,128,0.12)，圆角 10），
+/// 放大镜 + “搜索”灰字，不再是白色卡片。
 Widget weChatSearchBar({VoidCallback? onTap, String hint = '搜索'}) {
   return GestureDetector(
     onTap: onTap,
     child: Container(
-      color: kBg0,
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      color: Colors.transparent,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Container(
         height: 36,
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(6),
+          color: kSearchFill,
+          borderRadius: BorderRadius.circular(10),
         ),
         alignment: Alignment.center,
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.search, size: 18, color: kFg2),
+            const Icon(Icons.search, size: 18, color: kFgSecondary),
             const SizedBox(width: 4),
             Text(hint,
-                style: const TextStyle(color: kFg2, fontSize: 15)),
+                style: const TextStyle(color: kFgSecondary, fontSize: 15)),
           ],
         ),
       ),
@@ -591,12 +609,18 @@ class _HomePageState extends State<HomePage> {
       ),
       // 微信式底部 Tab 栏：不用 BottomNavigationBar（Material 味太重），
       // 手写 #F7F7F7 底 + 0.5px 顶线，图标 26px、文字 10px，选中绿 #07C160。
-      bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          color: kBg1,
-          border: Border(top: BorderSide(color: Color(0xFFD8D8D8), width: 0.5)),
-        ),
-        child: SafeArea(
+      // Liquid Glass 功能层：毛玻璃 Tab 栏浮在内容之上（materials.md › Liquid Glass），
+      // 内容从底下透出来，Tab 本身半透明 + 顶线，不再是一块实色板。
+      bottomNavigationBar: ClipRect(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          child: Container(
+            decoration: BoxDecoration(
+              color: kBg1.withValues(alpha: 0.82),
+              border: const Border(
+                  top: BorderSide(color: Color(0xFFD8D8D8), width: 0.5)),
+            ),
+            child: SafeArea(
           top: false,
           child: SizedBox(
             height: 54,
@@ -609,6 +633,8 @@ class _HomePageState extends State<HomePage> {
                 _tabItem(3, '我', Icons.person_outline, Icons.person, 0),
               ],
             ),
+          ),
+        ),
           ),
         ),
       ),
@@ -683,8 +709,8 @@ class _HomePageState extends State<HomePage> {
   }
 
   // ---------------- 微信：聊天列表 ----------------
-  // 真微信：顶上是 #EDEDED 底上的白色搜索 pill；列表是白底 Cell，
-  // 高约 68，头像 48 圆角 4，名字 17 / 消息 14 灰 / 时间 12 灰，
+  // 顶上是 iOS 式灰色搜索 pill；列表收进圆角 14 的白卡、带软阴影，
+  // 行高约 72，头像 48 圆角 12，名字 17 加粗 / 消息 15 次要灰 / 时间 12 灰，
   // 分割线左缩进 72（头像+间距），未读红点带白边压在头像右上角。
   Widget _chatList() {
     final ids = _convs.keys.toList()
@@ -708,7 +734,18 @@ class _HomePageState extends State<HomePage> {
           }),
         Expanded(
           child: Container(
-            color: kBg2,
+            margin: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            decoration: BoxDecoration(
+              color: kBg2,
+              borderRadius: BorderRadius.circular(kRadiusCard),
+              boxShadow: const [
+                BoxShadow(
+                    color: kCardShadow,
+                    blurRadius: 8,
+                    offset: Offset(0, 1)),
+              ],
+            ),
+            clipBehavior: Clip.antiAlias,
             child: ListView.separated(
               itemCount: filtered.length,
               separatorBuilder: (_, __) => weuiDivider(),
@@ -752,7 +789,7 @@ class _HomePageState extends State<HomePage> {
                                         style: const TextStyle(
                                             color: kFg0,
                                             fontSize: 17,
-                                            fontWeight: FontWeight.w500)),
+                                            fontWeight: FontWeight.w600)),
                                   ),
                                   Text(fmtTime(last.time),
                                       style: const TextStyle(
@@ -764,7 +801,7 @@ class _HomePageState extends State<HomePage> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
-                                      color: kFg1, fontSize: 14)),
+                                      color: kFgSecondary, fontSize: 15)),
                             ],
                           ),
                         ),
@@ -804,7 +841,18 @@ class _HomePageState extends State<HomePage> {
           child: ListView(
             children: [
               Container(
-                color: kBg2,
+                margin: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                decoration: BoxDecoration(
+                  color: kBg2,
+                  borderRadius: BorderRadius.circular(kRadiusCard),
+                  boxShadow: const [
+                    BoxShadow(
+                        color: kCardShadow,
+                        blurRadius: 8,
+                        offset: Offset(0, 1)),
+                  ],
+                ),
+                clipBehavior: Clip.antiAlias,
                 child: Column(
                   children: [
                     _contactRow('新的朋友', Icons.person_add_alt,
@@ -832,7 +880,18 @@ class _HomePageState extends State<HomePage> {
                           const TextStyle(color: kFg1, fontSize: 13)),
                 ),
                 Container(
-                  color: kBg2,
+                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  decoration: BoxDecoration(
+                    color: kBg2,
+                    borderRadius: BorderRadius.circular(kRadiusCard),
+                    boxShadow: const [
+                      BoxShadow(
+                          color: kCardShadow,
+                          blurRadius: 8,
+                          offset: Offset(0, 1)),
+                    ],
+                  ),
+                  clipBehavior: Clip.antiAlias,
                   child: Column(
                     children: [
                       for (int j = 0; j < groups[letter]!.length; j++) ...[
@@ -904,7 +963,7 @@ class _HomePageState extends State<HomePage> {
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                  color: color, borderRadius: BorderRadius.circular(4)),
+                  color: color, borderRadius: BorderRadius.circular(12)),
               child: Icon(icon, color: Colors.white, size: 24),
             ),
             const SizedBox(width: 12),
@@ -999,7 +1058,7 @@ class _HomePageState extends State<HomePage> {
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                   decoration: BoxDecoration(
                     color: kBrand,
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(20),
                   ),
                   child: const Text('发一条',
                       style: TextStyle(color: Colors.white, fontSize: 14)),
@@ -1018,7 +1077,16 @@ class _HomePageState extends State<HomePage> {
     final author = contactById(m.authorId);
     final liked = m.likedBy.contains('我');
     return Container(
-      color: kBg2,
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      decoration: BoxDecoration(
+        color: kBg2,
+        borderRadius: BorderRadius.circular(kRadiusCard),
+        boxShadow: const [
+          BoxShadow(
+              color: kCardShadow, blurRadius: 8, offset: Offset(0, 1)),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1162,7 +1230,18 @@ class _HomePageState extends State<HomePage> {
     return ListView(
       children: [
         Container(
-          color: kBg2,
+          margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          decoration: BoxDecoration(
+            color: kBg2,
+            borderRadius: BorderRadius.circular(kRadiusCard),
+            boxShadow: const [
+              BoxShadow(
+                  color: kCardShadow,
+                  blurRadius: 8,
+                  offset: Offset(0, 1)),
+            ],
+          ),
+          clipBehavior: Clip.antiAlias,
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
           child: Row(
             children: [
@@ -1212,7 +1291,16 @@ class _HomePageState extends State<HomePage> {
 
   Widget _meSection(List<Widget> rows) {
     return Container(
-      color: kBg2,
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+      decoration: BoxDecoration(
+        color: kBg2,
+        borderRadius: BorderRadius.circular(kRadiusCard),
+        boxShadow: const [
+          BoxShadow(
+              color: kCardShadow, blurRadius: 8, offset: Offset(0, 1)),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
           for (int i = 0; i < rows.length; i++) ...[
@@ -1246,10 +1334,10 @@ class _HomePageState extends State<HomePage> {
 }
 
 // ---------------- 聊天详情页 ----------------
-// 真微信：底色 #EDEDED；气泡发送 #95EC69、接收白底 + #E5E5E5 描边，
-// 圆角 8、靠头像那侧上角只剩 2px（像个小尖角）；时间是居中灰色小药丸，
-// 每 5 分钟以上才出现一条，不在气泡里再写时间；输入栏 #F7F7F7 底，
-// 白色圆角输入框，左语音、右表情和 +，有字才出绿色发送按钮。
+// 底色 Apple 分组底 #F2F2F7；气泡发送 #95EC69、接收白底 + 软阴影，
+// 圆角 18、靠头像那侧只剩 4px；时间是居中灰色小药丸，
+// 每 5 分钟以上才出现一条，不在气泡里再写时间；输入栏是毛玻璃，
+// 白色 pill 输入框，左语音、右表情和 +，有字出绿色圆形上箭头发送键。
 
 class ChatPage extends StatefulWidget {
   final Contact contact;
@@ -1350,14 +1438,26 @@ class _ChatPageState extends State<ChatPage> {
                                 horizontal: 12, vertical: 9),
                             decoration: BoxDecoration(
                               color: mine ? kSentBubble : kRecvBubble,
-                              border: mine
+                              // 接收气泡不再画死描边，改成软阴影托着，轻一点。
+                              boxShadow: mine
                                   ? null
-                                  : Border.all(color: kRecvBorder),
+                                  : const [
+                                      BoxShadow(
+                                          color: kCardShadow,
+                                          blurRadius: 6,
+                                          offset: Offset(0, 1)),
+                                    ],
                               borderRadius: BorderRadius.only(
-                                topLeft: Radius.circular(mine ? 8 : 2),
-                                topRight: Radius.circular(mine ? 2 : 8),
-                                bottomLeft: const Radius.circular(8),
-                                bottomRight: const Radius.circular(8),
+                                topLeft: Radius.circular(mine
+                                    ? kRadiusBubble
+                                    : kRadiusBubbleTail),
+                                topRight: Radius.circular(mine
+                                    ? kRadiusBubbleTail
+                                    : kRadiusBubble),
+                                bottomLeft:
+                                    const Radius.circular(kRadiusBubble),
+                                bottomRight:
+                                    const Radius.circular(kRadiusBubble),
                               ),
                             ),
                             child: Text(m.text,
@@ -1379,15 +1479,19 @@ class _ChatPageState extends State<ChatPage> {
             },
           ),
         ),
-        // 输入栏
-        Container(
-          decoration: const BoxDecoration(
-            color: kBg1,
-            border:
-                Border(top: BorderSide(color: Color(0xFFD8D8D8), width: 0.5)),
-          ),
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
-          child: Row(
+        // 输入栏：和 Tab 栏一样是毛玻璃功能层，半透明 + 顶线。
+        ClipRect(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+            child: Container(
+              decoration: BoxDecoration(
+                color: kBg1.withValues(alpha: 0.85),
+                border: const Border(
+                    top: BorderSide(
+                        color: Color(0xFFD8D8D8), width: 0.5)),
+              ),
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
+              child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               IconButton(
@@ -1406,15 +1510,15 @@ class _ChatPageState extends State<ChatPage> {
                     filled: true,
                     fillColor: Colors.white,
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(4)),
+                      borderRadius: BorderRadius.all(Radius.circular(20)),
                       borderSide: BorderSide(color: Color(0xFFD9D9D9)),
                     ),
                     enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(4)),
+                      borderRadius: BorderRadius.all(Radius.circular(20)),
                       borderSide: BorderSide(color: Color(0xFFD9D9D9)),
                     ),
                     focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(4)),
+                      borderRadius: BorderRadius.all(Radius.circular(20)),
                       borderSide: BorderSide(color: Color(0xFFD9D9D9)),
                     ),
                     contentPadding:
@@ -1430,21 +1534,18 @@ class _ChatPageState extends State<ChatPage> {
               ),
               if (_hasText)
                 Padding(
-                  padding: const EdgeInsets.only(left: 2),
+                  padding: const EdgeInsets.only(left: 6),
                   child: GestureDetector(
                     onTap: _doSend,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(
+                      width: 32,
+                      height: 32,
+                      decoration: const BoxDecoration(
                         color: kBrand,
-                        borderRadius: BorderRadius.circular(4),
+                        shape: BoxShape.circle,
                       ),
-                      child: const Text('发送',
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600)),
+                      child: const Icon(Icons.arrow_upward,
+                          color: Colors.white, size: 18),
                     ),
                   ),
                 )
@@ -1455,6 +1556,8 @@ class _ChatPageState extends State<ChatPage> {
                   onPressed: () => weuiToast(context, '演示版：发图片/文件暂不支持'),
                 ),
             ],
+          ),
+            ),
           ),
         ),
       ],
